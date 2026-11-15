@@ -23,7 +23,7 @@
 .PARAMETER TenantId
     Optional. The Entra ID tenant ID to connect to. Required when using Service Principal authentication.
 .PARAMETER OutputPath
-    Path to save the generated HTML report. Defaults to "EntraIDGuestReport__{TenantName}_{Date}.html".
+    Path to save the generated HTML report. Defaults to "EntraIDGuestReport_{TenantName}_{Date}.html".
 .PARAMETER TargetUser
     Optional. Analyze a single guest or external member instead of the whole tenant. Accepts the
     object ID or the user principal name. Skips the tenant enumeration and the confirmation prompt.
@@ -976,7 +976,7 @@ $tenantId = [string]$tenantInfo.id
 
 if (-not $OutputPath) {
     $safeName = $tenantName -replace '[^\w]', '_'
-    $OutputPath = "EntraIDGuestReport__${safeName}_$(Get-Date -Format 'yyyy-MM-dd').html"
+    $OutputPath = "EntraIDGuestReport_${safeName}_$(Get-Date -Format 'yyyy-MM-dd').html"
 }
 
 # Resolve a relative output path against the current PowerShell location.

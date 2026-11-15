@@ -131,7 +131,7 @@ Eligible role assignments come from the PIM role eligibility schedules and are r
 |-----------|------|---------|-------------|
 | `-IncludeAccessDetails` | Switch | Off | Also collect group, Teams, application and sponsor details. Skipped by default for speed; directory roles (active and eligible) are always reported. Without it, the Access and Sponsors columns show a "Not collected" badge. Slower on very large tenants. |
 | `-TenantId` | String | None | Entra ID tenant ID. Required for Service Principal authentication. |
-| `-OutputPath` | String | Auto-generated | Path for the HTML report. Defaults to `EntraIDGuestReport__{TenantName}_{Date}.html` in the current directory. |
+| `-OutputPath` | String | Auto-generated | Path for the HTML report. Defaults to `EntraIDGuestReport_{TenantName}_{Date}.html` in the current directory. |
 | `-TargetUser` | String | None | Analyze a single guest or external member by object ID or user principal name. Skips tenant enumeration and the confirmation prompt. |
 | `-InactiveDays` | Int | `90` | Days without a sign-in after which a guest is marked for Review. |
 | `-RemoveAfterDays` | Int | `365` | Days without a sign-in after which a guest is marked for Remove. Must be greater than `-InactiveDays`. |
