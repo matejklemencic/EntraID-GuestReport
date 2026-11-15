@@ -9,7 +9,7 @@
 .AUTHOR
     Matej Klemencic (www.matej.guru)
 .NOTES
-    Version:        v26.10.26
+    Version:        v26.10.31
 
     Installation: Install the Microsoft Graph authentication module (v2.0.0 or later). The script talks to
     Microsoft Graph directly through Invoke-MgGraphRequest, so no other Graph module is required:
@@ -140,7 +140,7 @@ $ErrorActionPreference = 'Stop'
 if ($NonInteractive) { $ProgressPreference = 'SilentlyContinue' }
 
 # Script version - keep in sync with the .NOTES header above; surfaced in the report footer
-$ScriptVersion = 'v26.10.26'
+$ScriptVersion = 'v26.10.31'
 
 # Column header of the "Export for deletion" file. It must match the CSV template of Entra admin center >
 # Users > Bulk operations > Bulk delete exactly. Microsoft Learn: "preserve the column header exactly as downloaded";
