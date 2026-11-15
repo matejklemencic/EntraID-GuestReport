@@ -1383,14 +1383,6 @@ $sb = [System.Text.StringBuilder]::new()
         .reason-list { margin: 5px 0; padding-left: 4px; list-style: none; }
         .reason-list li { display: flex; gap: 10px; align-items: baseline; margin: 6px 0; font-size: 13px; }
         .reason-list li .badge { flex: 0 0 64px; }
-        .info-banner {
-            background: rgba(176, 96, 0, 0.08); border: 1px solid #b06000; border-left: 3px solid #b06000;
-            border-radius: 6px; padding: 8px 12px; margin: 0 0 14px 0; font-size: 12.5px; color: var(--text-muted);
-        }
-        [data-theme="dark"] .info-banner {
-            background: rgba(200, 112, 0, 0.14); border-color: #c87000;
-        }
-        .page-banner { margin-bottom: 24px; font-size: 13px; }
         .modal-note { margin-top: 12px; font-size: 12px; color: var(--text-muted); }
         .modal-banner { display: flex; align-items: center; gap: 10px; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; margin: 0 0 4px 0; }
         .modal-dot { flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; }
@@ -1406,6 +1398,7 @@ $sb = [System.Text.StringBuilder]::new()
         [data-theme="dark"] .modal-banner.blue { color: #7cc2f8; }
         .modal-banner.blue .modal-dot { background: var(--blue); }
         .modal-rec { margin-top: 14px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+        .page-banner { margin-bottom: 24px; font-size: 13px; }
 
         .mono { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 400; color: var(--gray-dark); letter-spacing: 0.5px; }
         .muted { color: var(--text-muted); }
@@ -1457,13 +1450,13 @@ $sb = [System.Text.StringBuilder]::new()
 '@)
 
 $signInBanner = if (-not $script:signInDataAvailable) {
-    "<div class='info-banner page-banner'><strong>Sign-in activity unavailable.</strong> Reading sign-in activity requires an Entra ID P1/P2 license and the AuditLog.Read.All permission. Recommendations below are based on invitation state, account age and account status only, and guests that would otherwise be assessed on inactivity are marked for Review.</div>"
+    "<div class='modal-banner blue page-banner'><span class='modal-dot'></span><span><strong>Sign-in activity unavailable.</strong> Reading sign-in activity requires an Entra ID P1/P2 license and the AuditLog.Read.All permission. Recommendations below are based on invitation state, account age and account status only, and guests that would otherwise be assessed on inactivity are marked for Review.</span></div>"
 } else { '' }
 $accessBanner = if ($SkipAccessDetails) {
-    "<div class='info-banner page-banner'><strong>Access details not collected.</strong> Group, Teams, application and sponsor details are skipped by default. Run the script with -IncludeAccessDetails to include them. Only directly assigned directory roles are shown.</div>"
+    "<div class='modal-banner blue page-banner'><span class='modal-dot'></span><span><strong>Access details not collected.</strong> Group, Teams, application and sponsor details are skipped by default. Run the script with -IncludeAccessDetails to include them. Only directly assigned directory roles are shown.</span></div>"
 } else { '' }
 $eligibilityBanner = if (-not $script:eligibilityAvailable) {
-    "<div class='info-banner page-banner'><strong>Eligible (PIM) roles not shown.</strong> Eligible role assignments could not be read (Privileged Identity Management may not be available in this tenant, or the account lacks access). Guests that are only <em>eligible</em> for a directory role are not flagged in this report.</div>"
+    "<div class='modal-banner amber page-banner'><span class='modal-dot'></span><span><strong>Eligible (PIM) roles not shown.</strong> Eligible role assignments could not be read (Privileged Identity Management may not be available in this tenant, or the account lacks access). Guests that are only <em>eligible</em> for a directory role are not flagged in this report.</span></div>"
 } else { '' }
 $unknownActivityTag = if (-not $script:signInDataAvailable) {
     "<span class='filter-tag c-gray' data-group='activity' data-value='unknown' onclick='toggleTag(this)'>Unknown <span class='cnt'></span></span>"
@@ -1778,9 +1771,9 @@ foreach ($g in $sortedReport) {
     )
     $activityTable = New-ModalTableHtml 'mtActivity' @('Property', 'Value') (($activityRows | ForEach-Object { New-ModalRowHtml $_ }) -join '')
     $activityNote = if (-not $script:signInDataAvailable) {
-        "<div class='info-banner'>Sign-in activity is unavailable in this tenant (requires Entra ID P1/P2 and AuditLog.Read.All).</div>"
+        "<div class='modal-banner blue'><span class='modal-dot'></span><span>Sign-in activity is unavailable in this tenant (requires Entra ID P1/P2 and AuditLog.Read.All).</span></div>"
     } elseif ($g.LastActivityIsApproximate) {
-        "<div class='info-banner'>No successful sign-in is recorded. Entra ID only tracks successful sign-ins since December 2023, so last activity falls back to the most recent sign-in attempt, which may have failed.</div>"
+        "<div class='modal-banner blue'><span class='modal-dot'></span><span>No successful sign-in is recorded. Entra ID only tracks successful sign-ins since December 2023, so last activity falls back to the most recent sign-in attempt, which may have failed.</span></div>"
     } else { '' }
     $activityHtml = $activityNote + $activityTable
 
@@ -1829,7 +1822,7 @@ foreach ($g in $sortedReport) {
             New-ModalRowHtml @($roleLink, (ConvertTo-HtmlSafe $_.Type), (ConvertTo-HtmlSafe $_.Via), (ConvertTo-HtmlSafe $_.Scope), $endsText)
         }) -join ''
         $eligibilityNote = if ($script:eligibilityAvailable) { '' } else { ' Eligible (PIM) assignments could not be read in this run, so only active roles are listed.' }
-        $rolesHtml = "<div class='info-banner'>External accounts with directory roles are a common target. Confirm the role is still required and prefer PIM eligible assignments over active ones.</div>" +
+        $rolesHtml = "<div class='modal-banner amber'><span class='modal-dot'></span><span>External accounts with directory roles are a common target. Confirm the role is still required and prefer PIM eligible assignments over active ones.</span></div>" +
             (New-ModalTableHtml 'rolesModalTable' @('Role', 'Type', 'Assignment', 'Scope', 'Eligible until') $rows) +
             "<p class='modal-note'><strong>Active</strong> roles are assigned permanently or currently activated through PIM. <strong>Eligible</strong> roles must be activated in PIM before they can be used.$eligibilityNote</p>"
     }
