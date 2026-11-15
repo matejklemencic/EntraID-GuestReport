@@ -9,7 +9,7 @@
 .AUTHOR
     Matej Klemencic (www.matej.guru)
 .NOTES
-    Version:        v26.10.31
+    Version:        v26.11.15
 
     Installation: Install the Microsoft Graph authentication module (v2.0.0 or later). The script talks to
     Microsoft Graph directly through Invoke-MgGraphRequest, so no other Graph module is required:
@@ -140,7 +140,7 @@ $ErrorActionPreference = 'Stop'
 if ($NonInteractive) { $ProgressPreference = 'SilentlyContinue' }
 
 # Script version - keep in sync with the .NOTES header above; surfaced in the report footer
-$ScriptVersion = 'v26.10.31'
+$ScriptVersion = 'v26.11.15'
 
 # Column header of the "Export for deletion" file. It must match the CSV template of Entra admin center >
 # Users > Bulk operations > Bulk delete exactly. Microsoft Learn: "preserve the column header exactly as downloaded";
@@ -571,7 +571,7 @@ function New-ModalRowHtml {
 
 function Get-ModalOnClick {
     param([string]$Key, [string]$Name)
-    "openDetailModal(reportDetails['$Key'].${Name}Title,reportDetails['$Key'].${Name}Html)"
+    "openDetailModal(reportDetails['$Key'].${Name}Title,reportDetails['$Key'].${Name}Html,reportDetails['$Key'].who)"
 }
 
 # Import required modules
@@ -1380,13 +1380,6 @@ $sb = [System.Text.StringBuilder]::new()
         .activity-link:hover { text-decoration: underline; }
 
         /* -- Recommendation modal -- */
-        .rec-header {
-            display: flex; align-items: center; justify-content: space-between; gap: 16px;
-            margin: 0 0 14px 0; padding-bottom: 12px; border-bottom: 1px solid var(--border);
-        }
-        .rec-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
-        .rec-action { font-size: 13px; margin-top: 4px; color: var(--text); }
-        .rec-header .badge { font-size: 12px; padding: 5px 14px; }
         .reason-list { margin: 5px 0; padding-left: 4px; list-style: none; }
         .reason-list li { display: flex; gap: 10px; align-items: baseline; margin: 6px 0; font-size: 13px; }
         .reason-list li .badge { flex: 0 0 64px; }
@@ -1399,6 +1392,20 @@ $sb = [System.Text.StringBuilder]::new()
         }
         .page-banner { margin-bottom: 24px; font-size: 13px; }
         .modal-note { margin-top: 12px; font-size: 12px; color: var(--text-muted); }
+        .modal-banner { display: flex; align-items: center; gap: 10px; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; margin: 0 0 4px 0; }
+        .modal-dot { flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; }
+        .modal-banner.red   { background: var(--rec-remove-bg); color: var(--rec-remove-text); }
+        .modal-banner.red .modal-dot   { background: var(--bad); }
+        .modal-banner.amber { background: var(--rec-review-bg); color: var(--rec-review-text); }
+        .modal-banner.amber .modal-dot { background: var(--warn); }
+        .modal-banner.green { background: var(--rec-keep-bg); color: var(--rec-keep-text); }
+        .modal-banner.green .modal-dot { background: var(--good); }
+        .modal-banner.gray  { background: var(--bg-subtle); color: var(--gray-dark); }
+        .modal-banner.gray .modal-dot  { background: var(--gray); }
+        .modal-banner.blue { background: var(--blue-light); color: var(--blue-dark); }
+        [data-theme="dark"] .modal-banner.blue { color: #7cc2f8; }
+        .modal-banner.blue .modal-dot { background: var(--blue); }
+        .modal-rec { margin-top: 14px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
 
         .mono { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 400; color: var(--gray-dark); letter-spacing: 0.5px; }
         .muted { color: var(--text-muted); }
@@ -1421,7 +1428,11 @@ $sb = [System.Text.StringBuilder]::new()
             overflow-y: auto; padding: 24px 28px;
             box-shadow: 0 8px 32px rgba(0,0,0,0.35);
         }
-        .modal-box h3 { color: var(--text); margin: 0 0 14px 0; padding-right: 30px; font-size: 15px; }
+        .modal-heading { margin: 0 0 14px 0; padding-right: 30px; }
+        .modal-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray); }
+        .modal-box h3 { color: var(--text); margin: 4px 0 0 0; font-size: 19px; font-weight: 700; line-height: 1.25; word-break: break-word; }
+        .modal-sub { margin-top: 2px; font-size: 12px; color: var(--gray); word-break: break-all; }
+        .modal-sub[hidden] { display: none; }
         .modal-close {
             position: absolute; top: 12px; right: 14px;
             background: none; border: none; color: var(--text-muted);
@@ -1656,15 +1667,15 @@ $modalDataEntries = [System.Collections.Generic.List[string]]::new()
 $recBadgeColor = @{ remove = 'red'; review = 'amber'; keep = 'green' }
 $recLabel      = @{ remove = 'Remove'; review = 'Review'; keep = 'Keep' }
 $recAction     = @{
-    remove = 'Delete this guest account. Deleted users can be restored from Deleted users within 30 days.'
-    review = 'Confirm with the sponsor or the owners of the resources this guest can access whether access is still needed. Consider an Access Review for recurring checks.'
-    keep   = 'No action needed at this time.'
+    remove = 'Delete this guest. Restorable for 30 days.'
+    review = 'Confirm with the sponsor that access is still needed.'
+    keep   = 'No action needed'
 }
 # Synced accounts: the action is the same, but it has to be performed in the source directory
 $recActionOnPrem = @{
-    remove = 'Delete this account in on-premises Active Directory (or remove it from the sync scope). If you delete it only in Entra ID, the next sync may restore it while it still exists on-premises.'
-    review = 'Confirm with the sponsor or the owners of the resources this guest can access whether access is still needed. Any change must be made in on-premises Active Directory, because Entra ID is not the source of authority for this account.'
-    keep   = 'No action needed at this time.'
+    remove = 'Delete in on-premises AD, or remove from sync scope.'
+    review = 'Confirm access is still needed. Change it in on-premises AD.'
+    keep   = 'No action needed'
 }
 $reasonBadge = @{ remove = 'red'; review = 'amber'; keep = 'green'; info = 'gray' }
 # Identity badge colors: green = organizationally managed, blue = consumer identity, amber = weakest assurance (email OTP), purple = custom federation, gray = no external identity
@@ -1745,9 +1756,9 @@ foreach ($g in $sortedReport) {
         "<li><span class='badge $($reasonBadge[$_.Level])'>$($_.Level)</span><span>$(ConvertTo-HtmlSafe $_.Text)</span></li>"
     }) -join ''
     $actionText = if ($g.OnPremisesSynced) { $recActionOnPrem[$g.Recommendation] } else { $recAction[$g.Recommendation] }
-    $recHtml = "<div class='rec-header'><div><div class='rec-label'>Cleanup recommendation</div><div class='rec-action'>$actionText</div></div><span class='badge $($recBadgeColor[$g.Recommendation])'>$($recLabel[$g.Recommendation])</span></div>" +
+    $recHtml = "<div class='modal-banner $($recBadgeColor[$g.Recommendation])'><span class='modal-dot'></span><span>$actionText</span></div>" +
                "<ul class='reason-list'>$recItems</ul>" +
-               "<p class='modal-note'>Thresholds: inactive after $InactiveDays days, remove after $RemoveAfterDays days without sign-in, unredeemed invitations removed after $PendingInvitationDays days, new guests (under $NewGuestDays days) are kept.</p>"
+               "<div class='modal-rec'><strong>Thresholds:</strong> inactive after $InactiveDays days, remove after $RemoveAfterDays days, unredeemed invitations removed after $PendingInvitationDays days, new guests (under $NewGuestDays days) kept.</div>"
 
     $none = "<span class='muted'>None recorded</span>"
     $activityRows = @(
@@ -1765,9 +1776,7 @@ foreach ($g in $sortedReport) {
         @('Mail',                                 $(if ($g.Mail) { ConvertTo-HtmlSafe $g.Mail } else { $none })),
         @('Object ID',                            "<code class='mono'>$key</code>")
     )
-    $activityTable = "<table style='width:100%;border-collapse:collapse;font-size:13px'><tbody>" +
-        (($activityRows | ForEach-Object { "<tr><td style='padding:4px 8px;border-bottom:1px solid var(--border-row);width:45%'><strong>$($_[0])</strong></td><td style='padding:4px 8px;border-bottom:1px solid var(--border-row)'>$($_[1])</td></tr>" }) -join '') +
-        "</tbody></table>"
+    $activityTable = New-ModalTableHtml 'mtActivity' @('Property', 'Value') (($activityRows | ForEach-Object { New-ModalRowHtml $_ }) -join '')
     $activityNote = if (-not $script:signInDataAvailable) {
         "<div class='info-banner'>Sign-in activity is unavailable in this tenant (requires Entra ID P1/P2 and AuditLog.Read.All).</div>"
     } elseif ($g.LastActivityIsApproximate) {
@@ -1775,7 +1784,7 @@ foreach ($g in $sortedReport) {
     } else { '' }
     $activityHtml = $activityNote + $activityTable
 
-    $groupsHtml = ''
+    $groupsHtml = "<p class='muted'>No direct group memberships found.</p>"
     if ($g.Groups.Count -gt 0) {
         $rows = ($g.Groups | Sort-Object Name | ForEach-Object {
             $gid = ConvertTo-HtmlSafe $_.Id
@@ -1787,7 +1796,7 @@ foreach ($g in $sortedReport) {
             "<p class='modal-note'>Direct memberships only. Access through nested groups is not shown. Dynamic group membership is controlled by the group rule and cannot be changed manually.</p>"
     }
 
-    $teamsHtml = ''
+    $teamsHtml = "<p class='muted'>No Teams memberships found.</p>"
     if ($g.Teams.Count -gt 0) {
         $rows = ($g.Teams | Sort-Object Name | ForEach-Object {
             $gid = ConvertTo-HtmlSafe $_.Id
@@ -1799,7 +1808,7 @@ foreach ($g in $sortedReport) {
             "<p class='modal-note'>Teams are Microsoft 365 groups with a team provisioned. Guest access to individual shared channels is not included.</p>"
     }
 
-    $appsHtml = ''
+    $appsHtml = "<p class='muted'>No application assignments found.</p>"
     if ($g.Apps.Count -gt 0) {
         $rows = ($g.Apps | Sort-Object Name | ForEach-Object {
             $appName = ConvertTo-HtmlSafe $_.Name
@@ -1812,7 +1821,7 @@ foreach ($g in $sortedReport) {
             "<p class='modal-note'>App role assignments Microsoft Graph returns for this guest. <strong>Via</strong> shows whether the assignment was made to the guest (Direct) or to a group the guest is a direct member of. Nested groups are not included.</p>"
     }
 
-    $rolesHtml = ''
+    $rolesHtml = "<p class='muted'>No directory roles found.</p>"
     if ($g.Roles.Count -gt 0) {
         $rows = ($g.Roles | Sort-Object Role | ForEach-Object {
             $roleLink = "<a href='$(Get-EntraRoleLearnUrl $_.Role)' target='_blank' rel='noopener'>$(ConvertTo-HtmlSafe $_.Role)</a>"
@@ -1825,7 +1834,7 @@ foreach ($g in $sortedReport) {
             "<p class='modal-note'><strong>Active</strong> roles are assigned permanently or currently activated through PIM. <strong>Eligible</strong> roles must be activated in PIM before they can be used.$eligibilityNote</p>"
     }
 
-    $sponsorsHtml = ''
+    $sponsorsHtml = "<p class='muted'>No sponsors found.</p>"
     if ($g.Sponsors.Count -gt 0) {
         $rows = ($g.Sponsors | Sort-Object Name | ForEach-Object {
             New-ModalRowHtml @((ConvertTo-HtmlSafe $_.Name), (ConvertTo-HtmlSafe $_.Upn), $_.Type)
@@ -1833,7 +1842,19 @@ foreach ($g in $sortedReport) {
         $sponsorsHtml = New-ModalTableHtml 'sponsorsModalTable' @('Name', 'UPN / Mail', 'Type') $rows
     }
 
-    $modalDataEntries.Add("`"$key`": { recTitle: $(ConvertTo-JsString "Cleanup Recommendation for $nameText"), recHtml: $(ConvertTo-JsString $recHtml), activityTitle: $(ConvertTo-JsString "Sign-In Activity for $nameText"), activityHtml: $(ConvertTo-JsString $activityHtml), groupsTitle: $(ConvertTo-JsString "Groups for $nameText ($($g.Groups.Count))"), groupsHtml: $(ConvertTo-JsString $groupsHtml), teamsTitle: $(ConvertTo-JsString "Teams for $nameText ($($g.Teams.Count))"), teamsHtml: $(ConvertTo-JsString $teamsHtml), appsTitle: $(ConvertTo-JsString "Applications for $nameText ($($g.Apps.Count))"), appsHtml: $(ConvertTo-JsString $appsHtml), rolesTitle: $(ConvertTo-JsString "Directory Roles for $nameText ($($g.Roles.Count))"), rolesHtml: $(ConvertTo-JsString $rolesHtml), sponsorsTitle: $(ConvertTo-JsString "Sponsors for $nameText ($($g.Sponsors.Count))"), sponsorsHtml: $(ConvertTo-JsString $sponsorsHtml) }")
+    # The guest is stored once per entry; the modal titles are eyebrows only (name and UPN come from "who")
+    $modalDataEntries.Add(@(
+        "`"$key`": {"
+        "    who: { name: $(ConvertTo-JsString $nameText), upn: $(ConvertTo-JsString $g.UserPrincipalName) },"
+        "    recTitle: $(ConvertTo-JsString 'Cleanup recommendation'), recHtml: $(ConvertTo-JsString $recHtml),"
+        "    activityTitle: $(ConvertTo-JsString 'Sign-in activity'), activityHtml: $(ConvertTo-JsString $activityHtml),"
+        "    groupsTitle: $(ConvertTo-JsString "Groups ($($g.Groups.Count))"), groupsHtml: $(ConvertTo-JsString $groupsHtml),"
+        "    teamsTitle: $(ConvertTo-JsString "Teams ($($g.Teams.Count))"), teamsHtml: $(ConvertTo-JsString $teamsHtml),"
+        "    appsTitle: $(ConvertTo-JsString "Applications ($($g.Apps.Count))"), appsHtml: $(ConvertTo-JsString $appsHtml),"
+        "    rolesTitle: $(ConvertTo-JsString "Directory roles ($($g.Roles.Count))"), rolesHtml: $(ConvertTo-JsString $rolesHtml),"
+        "    sponsorsTitle: $(ConvertTo-JsString "Sponsors ($($g.Sponsors.Count))"), sponsorsHtml: $(ConvertTo-JsString $sponsorsHtml)"
+        "}"
+    ) -join "`n")
 
     # Search text and CSV-only values
     $groupNames   = @($g.Groups | ForEach-Object { $_.Name }) -join ', '
@@ -2176,10 +2197,30 @@ $reportDetailsBlock = "const deletionCsvHeader = $(ConvertTo-JsString $deletionC
 
         let _modalTrigger = null;
 
-        function openDetailModal(title, html) {
+        // Clickable table headers in the modal get a button role, a tab stop and Enter / Space
+        function makeButtons(root) {
+            root.querySelectorAll('th[onclick]').forEach(el => {
+                if (el.getAttribute('role')) return;
+                el.setAttribute('role', 'button');
+                el.setAttribute('tabindex', '0');
+            });
+        }
+        document.addEventListener('keydown', function (e) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); }
+        });
+
+        function openDetailModal(eyebrow, html, who) {
             _modalTrigger = document.activeElement;
-            document.getElementById('detailModalTitle').textContent = title;
+            const name = who && who.name ? who.name : '';
+            const upn  = who && who.upn  ? who.upn  : '';
+            document.getElementById('detailModalEyebrow').textContent = eyebrow;
+            document.getElementById('detailModalTitle').textContent = name || eyebrow;
+            const sub = document.getElementById('detailModalSub');
+            const showUpn = upn && upn !== name;          // no duplicate line when the name already is the UPN
+            sub.textContent = showUpn ? upn : '';
+            sub.hidden = !showUpn;
             document.getElementById('detailModalBody').innerHTML = html;
+            makeButtons(document.getElementById('detailModalBody'));
             document.getElementById('detailModalOverlay').classList.add('active');
             document.querySelector('#detailModalOverlay .modal-box').scrollTop = 0;
             document.querySelector('.modal-close').focus();
@@ -2235,9 +2276,13 @@ $reportDetailsBlock = "const deletionCsvHeader = $(ConvertTo-JsString $deletionC
     </script>
 
     <div id="detailModalOverlay" class="modal-overlay" onclick="if(event.target===this) closeDetailModal()">
-        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle" aria-describedby="detailModalBody">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="detailModalEyebrow detailModalTitle" aria-describedby="detailModalBody">
             <button class="modal-close" onclick="closeDetailModal()" aria-label="Close">&times;</button>
-            <h3 id="detailModalTitle"></h3>
+            <div class="modal-heading">
+                <div id="detailModalEyebrow" class="modal-eyebrow"></div>
+                <h3 id="detailModalTitle"></h3>
+                <div id="detailModalSub" class="modal-sub" hidden></div>
+            </div>
             <div id="detailModalBody"></div>
         </div>
     </div>
