@@ -73,10 +73,23 @@ Reading `signInActivity` requires an **Entra ID P1 or P2** license and the `Audi
 | Filter panel | Multi-dimensional filter tags for recommendation, last sign-in bucket, invitation state, enabled state, creation date bucket, user type, identity provider (including On-Prem Synced), access type and sponsor |
 | Column sort | Click any sortable column header to sort ascending; click again to reverse |
 | Export CSV | Downloads the currently visible (filtered) rows as a `.csv` file, UTF-8 with BOM for correct Excel rendering. The export includes extra columns not shown in the table: object ID, UPN, mail, company, days since last sign-in, group/team/app/role/sponsor names and the recommendation reasons |
+| Copy for AI | Copies the report as text with an instruction for an AI assistant; see [Copy for AI](#copy-for-ai) |
 | Export for deletion | Downloads the Object IDs of the visible (filtered) guests as a one-column file in the format of Entra admin center **Bulk delete**. On-premises synced guests and guests with directory roles or role-assignable group membership are left out, with a message. See [Bulk delete](#bulk-delete) |
 | Dark / light mode | Toggle persisted to `localStorage`; a GitHub repo link icon sits next to the toggle in the header |
 | Portal deep links | Guest names link to the user in the Entra portal; groups, Teams and apps in the modals link to their portal pages |
 | Detail modals | Clickable badges open a detail panel; see [Interactive badges](#interactive-badges) |
+
+## Copy for AI
+
+**Copy for AI** copies the report as text, ready to paste into an AI assistant. The text has an instruction (write a prioritised remediation plan), an explanation of the report and its limits, and the data. The report itself sends nothing anywhere.
+
+| Option | Data |
+|---|---|
+| Summary (default) | The whole report as numbers and types of findings. No names, no tenant ID |
+| With details | The rows that match the current filters, with personal data of guests |
+
+- Use an AI service that your organization has approved, especially for **With details**.
+- The instruction tells the AI to start from the recommendations of the report and to mark its own ideas as "AI suggestion". Answers can still be wrong, so check them before you change anything.
 
 ## Interactive badges
 
